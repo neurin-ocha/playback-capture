@@ -4,10 +4,13 @@ import argparse
 import msvcrt
 import sys
 import traceback
+from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
-from playback_capture.audio import LOW_PEAK_DBFS, save, target_path, trim
+from playback_capture.audio import LOW_PEAK_DBFS, default_name, save, target_path, trim
 from playback_capture.cli import default_target, own_window, parse, safe_output
+from playback_capture.dialog import save_dialog
 from playback_capture.ending import EndWatch
 from playback_capture.programs import by_name, by_pid, with_sessions
 from playback_capture.text import Say, system_lang
@@ -18,39 +21,59 @@ def clock(seconds: float) -> str:
     return f"{int(minutes)}:{rest:04.1f}"
 
 
-def listed(say: Say) -> list[int]:
-    """Print the programs with sound, numbered; returns their root PIDs in that order."""
+def listed(say: Say) -> None:
+    """Print the programs with sound, by the name and PID that --app and --pid take."""
     found = with_sessions()
     if not found:
         say.out("list_none")
-        return []
+        return
     say.out("list_head")
-    for n, (pid, name) in enumerate(found.items(), 1):
-        print(f"  {n}. {name} (PID {pid})")
-    return list(found)
+    for pid, name in found.items():
+        print(f"  {name} (PID {pid})")
 
 
-def run(args: argparse.Namespace) -> None:
+class Cancelled(Exception):
+    """The save window was closed without a name: nothing is recorded."""
 
+
+def asks_where(args: argparse.Namespace, alone: bool) -> bool:
+    """A double-click (the program alone in its window, no target) asks where to save. A file or
+    folder dropped on the exe is a target, and a terminal uses the default folder."""
+    return alone and args.target is None and not args.list
+
+
+Ask = Callable[[Path, str], Path | None]
+
+
+def run(args: argparse.Namespace, ask: Ask | None = None) -> None:
+    """Record once. With `ask` (the save window), the file name is asked first; None from it
+    raises Cancelled."""
     say = Say(args.lang)
     if args.list:
         listed(say)
         return
 
+    now = datetime.now()
+    if ask:
+        folder = default_target()
+        folder.mkdir(parents=True, exist_ok=True)
+        if (target := ask(folder / default_name(now), say("dialog"))) is None:
+            raise Cancelled
+    else:
+        target = args.target or default_target()
+        if not target.suffix:
+            target.mkdir(parents=True, exist_ok=True)
+        elif not target.parent.is_dir():
+            raise SystemExit(say("no_folder", path=target.parent))
+    flac = target_path(target, now)
+
     from playback_capture.recorder import AppSources, Limits, WholeOutput, record
     from playback_capture.volume import quiet_apps
 
-    target = args.target or default_target()
-    if not target.suffix:
-        target.mkdir(parents=True, exist_ok=True)
-    elif not target.parent.is_dir():
-        raise SystemExit(say("no_folder", path=target.parent))
-    flac = target_path(target, datetime.now())
     say.out("to", path=flac)
     if apps := quiet_apps():
         say.out("quiet", apps=", ".join(apps))
 
-    choices = None
     if args.all:
         sources = WholeOutput(say)
         say.out("all")
@@ -62,12 +85,11 @@ def run(args: argparse.Namespace) -> None:
         sources = AppSources(by_name(args.app), say, say("none_named", name=args.app))
         say.out("play")
     else:
-        choices = listed(say)
-        sources = AppSources(with_sessions, say, say("none_sound"))
-        say.out("pick")
+        sources = AppSources(with_sessions, say, say("none_sound"), name_each=False)
+        say.out("play_any")
     watch = EndWatch(sources.rate, args.length, args.gap_stop)
     limits = Limits(args.wait, args.silence, args.max)
-    audio, reason = record(sources, watch, limits, choices)
+    audio, reason = record(sources, watch, limits)
     if reason:
         say.out("stopped", reason=reason)
     audio = trim(audio, sources.rate)
@@ -93,7 +115,9 @@ def main() -> None:
     try:
         args = parse()
         lang = args.lang
-        run(args)
+        run(args, save_dialog if asks_where(args, alone) else None)
+    except Cancelled:
+        alone = False
     except SystemExit as exc:
         code = exc.code
         if isinstance(code, str):

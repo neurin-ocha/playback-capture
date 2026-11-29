@@ -35,9 +35,6 @@ class Sources:
     def add(self, key: object, label: str, close: Callable[[], None]) -> None:
         self.labels[key], self._closers[key] = label, close
 
-    def open(self, key: object) -> bool:
-        return key in self._closers
-
     def poll(self) -> None:
         """Open the sources that appeared since the last call."""
 
@@ -92,12 +89,16 @@ class WholeOutput(Sources):
 
 
 class AppSources(Sources):
-    """One application-loopback capture per process tree that `find` returns as {pid: name}."""
+    """One application-loopback capture per process tree that `find` returns as {pid: name}. With
+    `name_each` off, a source is named only once it is recorded."""
 
-    def __init__(self, find: Callable[[], dict[int, str]], say: Say, missing: str) -> None:
+    def __init__(
+        self, find: Callable[[], dict[int, str]], say: Say, missing: str, name_each: bool = True
+    ) -> None:
         super().__init__(mix_rate(), say)
         self._find = find
         self._missing = missing
+        self._name_each = name_each
         self._warned = False
 
     def poll(self) -> None:
@@ -121,7 +122,8 @@ class AppSources(Sources):
                 self._dropped.add(pid)
                 continue
             self.add(pid, label, capture.close)
-            self.say.out("program", label=label, rate=self.rate)
+            if self._name_each:
+                self.say.out("program", label=label, rate=self.rate)
 
 
 @dataclass
@@ -131,12 +133,9 @@ class Limits:
     max_minutes: float
 
 
-def record(
-    sources: Sources, watch: EndWatch, limits: Limits, choices: list[int] | None = None
-) -> tuple[np.ndarray, str]:
+def record(sources: Sources, watch: EndWatch, limits: Limits) -> tuple[np.ndarray, str]:
     """Wait for sound from any source, then record that one until a stop; returns the audio and
-    why it stopped. Before the first sound, a number and Enter pick one of `choices`; Enter alone
-    (or after the start) stops."""
+    why it stopped. Enter stops at any time."""
     say = sources.say
     prerolls: defaultdict[object, deque[np.ndarray]] = defaultdict(
         lambda: deque(maxlen=int(PREROLL_SECONDS / BLOCK_SECONDS))
@@ -149,29 +148,13 @@ def record(
     last_sound = 0.0
     end: int | None = None
     reason = ""
-    typed = ""
     say.out("enter")
     try:
         while True:
             now = time.monotonic()
-            if msvcrt.kbhit():
-                ch = msvcrt.getwch()
-                if ch in "\r\n":
-                    if started is None and typed and choices:
-                        n = int(typed)
-                        typed = ""
-                        print(flush=True)
-                        if 1 <= n <= len(choices) and sources.open(choices[n - 1]):
-                            sources.pick(choices[n - 1])
-                            say.out("picked", label=sources.labels[choices[n - 1]])
-                        else:
-                            say.out("bad_pick", n=n)
-                        continue
-                    reason = "Enter"
-                    break
-                if started is None and choices and ch.isdigit():
-                    typed += ch
-                    print(ch, end="", flush=True)
+            if msvcrt.kbhit() and msvcrt.getwch() in "\r\n":
+                reason = "Enter"
+                break
             if started is None and now - opened > limits.wait_minutes * 60:
                 say.out("waited", minutes=limits.wait_minutes)
                 break

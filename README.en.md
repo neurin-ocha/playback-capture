@@ -8,12 +8,10 @@ Records what a program plays on Windows into a FLAC file, digitally: the samples
 
 ## Use
 
-1. Double-click `playback-capture.exe`. The window lists the programs that have sound, numbered.
-2. Play the sound. The first program that sounds is recorded. To record a certain one, type its number and press Enter before it plays.
-3. The recording stops by itself after 5 seconds of silence, or when you press Enter.
-4. The file is saved as `Music\playback-capture\recording-<date>-<time>.flac`. The window shows the path, the length and the peak level, then closes on a key.
+1. Double-click `playback-capture.exe`. A window asks where to save: it opens in the `Music\playback-capture` folder with the name `recording-<date>-<time>.flac` filled in. Press "Save", or choose another folder and name. "Cancel" ends the program without recording.
+2. Play the sound. The first program that sounds is recorded, and the window names it. The recording stops by itself after 5 seconds of silence, or when you press Enter. The window shows the path, the length and the peak level, then closes on a key.
 
-To save somewhere else, drop a folder onto the exe.
+Drop a folder or a file onto the exe to save there without the question.
 
 ## What gets recorded
 
@@ -34,12 +32,12 @@ playback-capture [target] [--app NAME | --pid PID | --all] [--wav]
 
 | Option | Meaning |
 |---|---|
-| `target` | A folder (the file gets a date-time name) or a file name (its suffix becomes `.flac`). Default: `Music\playback-capture` |
+| `target` | A folder (the file gets a date-time name) or a file name (its suffix becomes `.flac`). Default: chosen in the save window on a double-click; `Music\playback-capture` from a terminal |
 | `--app NAME` | Record the program `NAME` (`firefox`, `vlc.exe`, ...); waits for it to start if it is not running |
 | `--pid PID` | Record that process and its children |
 | `--all` | Record everything on the default output device (WASAPI loopback), notification sounds too |
 | `--wav` | Also write a 16-bit WAV beside the FLAC |
-| `--list` | List the programs with sound and exit |
+| `--list` | List the programs with sound, by the name and PID that `--app` and `--pid` take, and exit |
 | `--lang` | Console language, `en` or `ko`; default: Korean when the Windows display language is Korean, else English |
 
 Without `--app`, `--pid` or `--all`, every program with an audio session is listened to, and the first that sounds is recorded.

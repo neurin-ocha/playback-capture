@@ -72,7 +72,7 @@ def test_a_test_run_does_not_own_its_console():
 def test_korean_text_through_a_cp1252_pipe_ends_normally(monkeypatch):
     read_end, write_end = os.pipe()
     monkeypatch.setattr(sys, "argv", ["playback-capture", "--list", "--lang", "ko"])
-    monkeypatch.setattr(entry, "run", lambda args: Say(args.lang).out("list_head"))
+    monkeypatch.setattr(entry, "run", lambda args, ask: Say(args.lang).out("list_head"))
     with open(write_end, "w", encoding="cp1252") as pipe:
         monkeypatch.setattr(sys, "stdout", pipe)
         monkeypatch.setattr(sys, "stderr", pipe)
