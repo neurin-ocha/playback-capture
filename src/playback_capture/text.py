@@ -41,7 +41,7 @@ TEXT: dict[str, dict[str, str]] = {
         "be below 100%.",
         "quiet": "Volume-mixer sliders below 100% (the recording is that much quieter): {apps}",
         "all": "Everything on the default output is recorded, notification sounds too.",
-        "no_folder": "Folder not found: {path}",
+        "no_folder": "Please create the folder to save the music in first: {path}",
         "key": "Press any key to close.",
     },
     "ko": {
@@ -77,7 +77,7 @@ TEXT: dict[str, dict[str, str]] = {
         "100%가 아니었을 수 있습니다.",
         "quiet": "볼륨 믹서에서 100%가 아닌 앱(녹음이 그만큼 작아집니다): {apps}",
         "all": "기본 출력으로 나가는 소리가 모두 녹음됩니다. 알림 소리도 들어갑니다.",
-        "no_folder": "폴더가 없습니다: {path}",
+        "no_folder": "음악을 넣을 폴더를 먼저 만들어 주세요: {path}",
         "key": "아무 키나 누르면 닫힙니다.",
     },
 }
