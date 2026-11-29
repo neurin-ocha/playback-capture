@@ -7,7 +7,7 @@ import traceback
 from datetime import datetime
 
 from playback_capture.audio import LOW_PEAK_DBFS, save, target_path, trim
-from playback_capture.cli import default_target, own_window, parse
+from playback_capture.cli import default_target, own_window, parse, safe_output
 from playback_capture.ending import EndWatch
 from playback_capture.programs import by_name, by_pid, with_sessions
 from playback_capture.text import Say, system_lang
@@ -86,6 +86,7 @@ def run(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    safe_output()
     alone = own_window()
     lang = system_lang()
     code = 0

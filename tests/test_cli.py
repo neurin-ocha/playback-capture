@@ -1,9 +1,12 @@
+import os
 import re
 import string
+import sys
 from pathlib import Path
 
 import pytest
 
+from playback_capture import __main__ as entry
 from playback_capture.cli import own_window, parse
 from playback_capture.text import TEXT, Say
 
@@ -64,3 +67,18 @@ def test_every_message_exists_in_both_languages_with_the_same_fields():
 
 def test_a_test_run_does_not_own_its_console():
     assert not own_window()
+
+
+def test_korean_text_through_a_cp1252_pipe_ends_normally(monkeypatch):
+    read_end, write_end = os.pipe()
+    monkeypatch.setattr(sys, "argv", ["playback-capture", "--list", "--lang", "ko"])
+    monkeypatch.setattr(entry, "run", lambda args: Say(args.lang).out("list_head"))
+    with open(write_end, "w", encoding="cp1252") as pipe:
+        monkeypatch.setattr(sys, "stdout", pipe)
+        monkeypatch.setattr(sys, "stderr", pipe)
+        with pytest.raises(SystemExit) as end:
+            entry.main()
+    with open(read_end, "rb") as got:
+        text = got.read().decode("utf-8")
+    assert end.value.code == 0
+    assert text.strip() == TEXT["ko"]["list_head"]
