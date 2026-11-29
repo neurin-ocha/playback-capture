@@ -45,6 +45,16 @@ def asks_where(args: argparse.Namespace, alone: bool) -> bool:
 Ask = Callable[[Path, str], Path | None]
 
 
+def default_folder(say: Say) -> Path:
+    """Music\\playback-capture, made when missing; a folder the user names must already exist."""
+    folder = default_target()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raise SystemExit(say("no_folder", path=folder)) from None
+    return folder
+
+
 def run(args: argparse.Namespace, ask: Ask | None = None) -> None:
     """Record once. With `ask` (the save window), the file name is asked first; None from it
     raises Cancelled."""
@@ -54,17 +64,17 @@ def run(args: argparse.Namespace, ask: Ask | None = None) -> None:
         return
 
     now = datetime.now()
-    if ask:
-        folder = default_target()
-        folder.mkdir(parents=True, exist_ok=True)
-        if (target := ask(folder / default_name(now), say("dialog"))) is None:
+    if args.target is None:
+        folder = default_folder(say)
+        if not ask:
+            target = folder
+        elif (target := ask(folder / default_name(now), say("dialog"))) is None:
             raise Cancelled
     else:
-        target = args.target or default_target()
-        if not target.suffix:
-            target.mkdir(parents=True, exist_ok=True)
-        elif not target.parent.is_dir():
-            raise SystemExit(say("no_folder", path=target.parent))
+        target = args.target
+        folder = target if target.is_dir() or not target.suffix else target.parent
+        if not folder.is_dir():
+            raise SystemExit(say("no_folder", path=folder))
     flac = target_path(target, now)
 
     from playback_capture.recorder import AppSources, Limits, WholeOutput, record
@@ -96,7 +106,13 @@ def run(args: argparse.Namespace, ask: Ask | None = None) -> None:
     if len(audio) == 0:
         raise SystemExit(say("nothing"))
 
-    saved = save(audio, sources.rate, flac, args.wav)
+    try:
+        saved = save(audio, sources.rate, flac, args.wav)
+    except OSError:
+        # save() makes the folder again if it went away while recording; this is when it cannot.
+        if flac.parent.is_dir():
+            raise
+        raise SystemExit(say("no_folder", path=flac.parent)) from None
     say.out("saved", path=saved.flac)
     if saved.wav:
         say.out("saved", path=saved.wav)
