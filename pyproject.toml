@@ -1,0 +1,39 @@
+[project]
+name = "playback-capture"
+version = "0.1.0"
+description = "Record what a program plays on Windows, digitally, to FLAC"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+classifiers = ["Operating System :: Microsoft :: Windows"]
+dependencies = [
+    "comtypes>=1.4",
+    "numpy>=2.1",
+    "psutil>=7.0",
+    "pyaudiowpatch>=0.2.12",
+    "pycaw>=20251023",
+    "soundfile>=0.13",
+]
+
+[project.urls]
+Releases = "https://github.com/neurin-ocha/playback-capture/releases"
+
+[project.scripts]
+playback-capture = "playback_capture.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pyinstaller>=6.11"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

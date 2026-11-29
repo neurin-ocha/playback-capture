@@ -1,0 +1,32 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv run --frozen pytest -q
+      - name: Version from the tag
+        run: uv version --frozen "${GITHUB_REF_NAME#v}"
+      - name: Build
+        run: >-
+          uv run --frozen pyinstaller --onefile --console --name playback-capture
+          --copy-metadata playback-capture src/playback_capture/__main__.py
+      - name: Check the exe
+        run: |
+          test "$(dist/playback-capture.exe --version)" = "playback-capture ${GITHUB_REF_NAME#v}"
+          cd dist && sha256sum playback-capture.exe > playback-capture.exe.sha256 && cat playback-capture.exe.sha256
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/playback-capture.exe
+          dist/playback-capture.exe.sha256 --title "$GITHUB_REF_NAME" --generate-notes
