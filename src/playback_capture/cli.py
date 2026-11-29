@@ -1,8 +1,10 @@
-"""Arguments, the default folder and whether the window waits for a key; no device access."""
+"""Arguments, the default folder, the output encoding and whether the window waits for a key; no
+device access."""
 
 import argparse
 import ctypes
 import os
+import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -91,6 +93,17 @@ def music_folder() -> Path:
 
 def default_target() -> Path:
     return music_folder() / "playback-capture"
+
+
+def safe_output() -> None:
+    """Output that goes to a pipe or a file is written as UTF-8 rather than in the ANSI code page,
+    which holds only some scripts (cp1252 has no Korean); a character a stream still cannot take
+    is replaced, never raised. A console takes any text."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream.isatty():
+            stream.reconfigure(errors="replace")
+        else:
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def own_window() -> bool:
